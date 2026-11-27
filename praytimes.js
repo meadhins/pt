@@ -61,7 +61,7 @@ const PT = (() => {
     for (const k in h) {
       const utcH = h[k] - lng / 15;                        // hours from 00:00 UTC
       const ms = base + utcH * 3600000;
-      out[k] = new Date(Math.round(ms / 60000) * 60000);   // nearest minute
+      out[k] = new Date(ms);                               // exact, no rounding
     }
     return {
       Fajr: out.fajr, Sunrise: out.sunrise, Dhuhr: out.dhuhr,
