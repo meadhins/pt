@@ -251,7 +251,7 @@ body{
   color:var(--muted);
 }
 
-.field input{
+.field input, .field select{
   font:inherit;
   font-size:1rem;
   color:var(--text);
@@ -340,6 +340,11 @@ body{
       </div>
     </div>
 
+    <div class="field">
+      Time zone
+      <select id="fTz"></select>
+    </div>
+
     <button class="btn" id="gps" style="width:100%">Use current location (GPS)</button>
     <div class="msg" id="msg"></div>
 
@@ -353,24 +358,67 @@ body{
 <script src="praytimes.js"></script>
 <script>
 
+const BD = 'Asia/Dhaka';
+
 const CITIES = [
-  {name:'Dhaka',      lat:23.8103, lng:90.4125},
-  {name:'Chattogram', lat:22.3569, lng:91.7832},
-  {name:'Sylhet',     lat:24.8949, lng:91.8687},
-  {name:'Khulna',     lat:22.8456, lng:89.5403},
-  {name:'Rajshahi',   lat:24.3745, lng:88.6042},
-  {name:'Barishal',   lat:22.7010, lng:90.3535},
-  {name:'Rangpur',    lat:25.7439, lng:89.2752},
-  {name:'Mymensingh', lat:24.7471, lng:90.4203},
-  {name:'Cumilla',    lat:23.4607, lng:91.1809}
+  {name:'Dhaka',      lat:23.8103, lng:90.4125, tz:BD},
+  {name:'Chattogram', lat:22.3569, lng:91.7832, tz:BD},
+  {name:'Sylhet',     lat:24.8949, lng:91.8687, tz:BD},
+  {name:'Khulna',     lat:22.8456, lng:89.5403, tz:BD},
+  {name:'Rajshahi',   lat:24.3745, lng:88.6042, tz:BD},
+  {name:'Barishal',   lat:22.7010, lng:90.3535, tz:BD},
+  {name:'Rangpur',    lat:25.7439, lng:89.2752, tz:BD},
+  {name:'Mymensingh', lat:24.7471, lng:90.4203, tz:BD},
+  {name:'Cumilla',    lat:23.4607, lng:91.1809, tz:BD},
+  {name:'Makkah',     lat:21.4225, lng:39.8262, tz:'Asia/Riyadh'},
+  {name:'Madinah',    lat:24.4672, lng:39.6111, tz:'Asia/Riyadh'}
 ];
+
+// Offline time-zone guess for typed coordinates: nearest of these reference cities.
+// [lat, lng, tz] — user can override in the picker.
+const TZ_REF = [
+  [28.6,77.2,'Asia/Kolkata'],[19.1,72.9,'Asia/Kolkata'],[13.1,80.3,'Asia/Kolkata'],[22.6,88.4,'Asia/Kolkata'],
+  [27.7,85.3,'Asia/Kathmandu'],[27.5,89.6,'Asia/Thimphu'],[16.8,96.2,'Asia/Yangon'],
+  [24.9,67.0,'Asia/Karachi'],[31.5,74.3,'Asia/Karachi'],[34.5,69.2,'Asia/Kabul'],[6.9,79.9,'Asia/Colombo'],
+  [13.75,100.5,'Asia/Bangkok'],[21.0,105.8,'Asia/Bangkok'],[3.1,101.7,'Asia/Kuala_Lumpur'],[1.35,103.8,'Asia/Singapore'],
+  [-6.2,106.8,'Asia/Jakarta'],[31.2,121.5,'Asia/Shanghai'],[39.9,116.4,'Asia/Shanghai'],
+  [22.3,114.2,'Asia/Hong_Kong'],[35.7,139.7,'Asia/Tokyo'],[37.6,127.0,'Asia/Seoul'],[14.6,121.0,'Asia/Manila'],
+  [24.7,46.7,'Asia/Riyadh'],[25.2,55.3,'Asia/Dubai'],[25.3,51.5,'Asia/Qatar'],[29.4,48.0,'Asia/Kuwait'],
+  [26.2,50.6,'Asia/Bahrain'],[23.6,58.4,'Asia/Muscat'],[35.7,51.4,'Asia/Tehran'],[33.3,44.4,'Asia/Baghdad'],
+  [41.0,29.0,'Europe/Istanbul'],[30.0,31.2,'Africa/Cairo'],[51.5,-0.1,'Europe/London'],[48.9,2.35,'Europe/Paris'],
+  [52.5,13.4,'Europe/Berlin'],[41.9,12.5,'Europe/Rome'],[40.4,-3.7,'Europe/Madrid'],[55.8,37.6,'Europe/Moscow'],
+  [40.7,-74.0,'America/New_York'],[43.7,-79.4,'America/Toronto'],[41.9,-87.6,'America/Chicago'],
+  [39.7,-105.0,'America/Denver'],[34.05,-118.2,'America/Los_Angeles'],[-23.55,-46.6,'America/Sao_Paulo'],
+  [-33.9,151.2,'Australia/Sydney'],[-31.95,115.9,'Australia/Perth'],[-36.85,174.8,'Pacific/Auckland'],
+  [6.5,3.4,'Africa/Lagos'],[-1.3,36.8,'Africa/Nairobi'],[-26.2,28.0,'Africa/Johannesburg']
+];
+
+function guessTz(lat, lng){
+  let best = null, bd = Infinity;
+  const pts = CITIES.map(c => [c.lat, c.lng, c.tz]).concat(TZ_REF);
+  for(const [a,b,tz] of pts){
+    const dLng = Math.abs(lng - b) > 180 ? 360 - Math.abs(lng - b) : lng - b;
+    const d = (lat - a)**2 + (dLng * Math.cos(lat * Math.PI/180))**2;
+    if(d < bd){ bd = d; best = tz; }
+  }
+  return best || BD;
+}
+
+function validTz(tz){
+  try{ new Intl.DateTimeFormat('en-US',{timeZone:tz}); return true; }catch(e){ return false; }
+}
+
+const DEVICE_TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 const LOC_KEY = 'salahLocation';
 
 function loadLoc(){
   try{
     const l = JSON.parse(localStorage.getItem(LOC_KEY));
-    if(l && isFinite(l.lat) && isFinite(l.lng)) return l;
+    if(l && isFinite(l.lat) && isFinite(l.lng)){
+      if(!validTz(l.tz)) l.tz = guessTz(l.lat, l.lng);
+      return l;
+    }
   }catch(e){}
   return CITIES[0];
 }
@@ -381,7 +429,8 @@ function t12(d){
   return new Intl.DateTimeFormat('en-US',{
     hour:'numeric',
     minute:'2-digit',
-    hour12:true
+    hour12:true,
+    timeZone:LOC.tz
   }).format(d);
 }
 
@@ -397,22 +446,33 @@ function clock(){
 
   document.getElementById('day').textContent =
     new Intl.DateTimeFormat('en-US',{
-      weekday:'long'
+      weekday:'long',
+      timeZone:LOC.tz
     }).format(n);
 
   document.getElementById('date').textContent =
     new Intl.DateTimeFormat('en-US',{
       year:'numeric',
       month:'long',
-      day:'numeric'
+      day:'numeric',
+      timeZone:LOC.tz
     }).format(n);
 }
 
-// Prayer times for the local calendar day `offset` days from today
+// Today's calendar date at the selected location (not the phone's)
+function locYMD(){
+  const p = {};
+  new Intl.DateTimeFormat('en-US',{
+    timeZone:LOC.tz, year:'numeric', month:'numeric', day:'numeric'
+  }).formatToParts(new Date()).forEach(x => p[x.type] = +x.value);
+  return p;
+}
+
+// Prayer times for the location's calendar day `offset` days from today
 function timesFor(offset){
-  const d = new Date();
-  d.setDate(d.getDate() + offset);
-  return PT.compute(d.getFullYear(), d.getMonth()+1, d.getDate(), LOC.lat, LOC.lng);
+  const t = locYMD();
+  const d = new Date(Date.UTC(t.year, t.month-1, t.day + offset));
+  return PT.compute(d.getUTCFullYear(), d.getUTCMonth()+1, d.getUTCDate(), LOC.lat, LOC.lng);
 }
 
 const addMin = (d,m) => new Date(d.getTime() + m*60000);
@@ -520,11 +580,28 @@ const fName = document.getElementById('fName');
 const fLat = document.getElementById('fLat');
 const fLng = document.getElementById('fLng');
 const msg = document.getElementById('msg');
+const fTz = document.getElementById('fTz');
+
+(function fillTzList(){
+  let zones = [];
+  try{ zones = Intl.supportedValuesOf('timeZone'); }catch(e){}
+  const extra = [BD, DEVICE_TZ, 'Asia/Riyadh', 'UTC', ...TZ_REF.map(r => r[2])];
+  zones = [...new Set([...zones, ...extra])].filter(validTz).sort();
+  fTz.innerHTML = zones.map(z => `<option value="${z}">${z.replace(/_/g,' ')}</option>`).join('');
+})();
+
+function setTz(tz){
+  if(![...fTz.options].some(o => o.value === tz)){
+    fTz.insertAdjacentHTML('beforeend', `<option value="${tz}">${tz}</option>`);
+  }
+  fTz.value = tz;
+}
 
 function fill(l){
   fName.value = l.name;
   fLat.value = l.lat;
   fLng.value = l.lng;
+  setTz(l.tz || guessTz(l.lat, l.lng));
   msg.textContent = '';
   markChip();
 }
@@ -545,7 +622,11 @@ document.getElementById('cities').addEventListener('click', e => {
   if(c) fill(CITIES[c.dataset.i]);
 });
 
-[fLat,fLng].forEach(el => el.addEventListener('input', markChip));
+[fLat,fLng].forEach(el => el.addEventListener('input', () => {
+  markChip();
+  const lat = parseFloat(fLat.value), lng = parseFloat(fLng.value);
+  if(isFinite(lat) && isFinite(lng)) setTz(guessTz(lat, lng));
+}));
 
 function openSheet(){
   fill(LOC);
@@ -574,12 +655,14 @@ document.getElementById('save').onclick = () => {
 
   LOC = {
     name: fName.value.trim() || `${lat.toFixed(2)}, ${lng.toFixed(2)}`,
-    lat, lng
+    lat, lng,
+    tz: fTz.value || guessTz(lat, lng)
   };
 
   try{ localStorage.setItem(LOC_KEY, JSON.stringify(LOC)); }catch(e){}
 
   closeSheet();
+  clock();
   render();
 };
 
@@ -593,6 +676,7 @@ document.getElementById('gps').onclick = () => {
     p => {
       fLat.value = p.coords.latitude.toFixed(4);
       fLng.value = p.coords.longitude.toFixed(4);
+      setTz(DEVICE_TZ);
       if(!fName.value || CITIES.some(c => c.name === fName.value)) fName.value = 'Current location';
       msg.textContent = '';
       markChip();

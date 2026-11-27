@@ -1,5 +1,5 @@
 // Offline support: serve the app from cache, refresh the cache in the background.
-const CACHE = 'salah-v2';
+const CACHE = 'salah-v3';
 const FILES = ['./', 'index.html', 'praytimes.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
