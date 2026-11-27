@@ -189,6 +189,106 @@ body{
   color:var(--red-text);
 }
 
+/* ---------- Full mode (long-press Zenith) ---------- */
+
+.fx{display:none}
+body.full .fx{display:block}
+
+#tint{
+  position:fixed;
+  inset:0;
+  background:#ef4444;
+  opacity:0;
+  pointer-events:none;
+  transition:opacity 2s;
+}
+.header,.main{position:relative}
+
+.qibla{
+  font-size:.8rem;
+  margin-top:4px;
+  line-height:1.4;
+}
+
+body.full .time{font-size:clamp(1.8rem,5.5dvh,2.6rem)}
+body.full .day{margin-bottom:0}
+
+.sun{
+  padding:8px 12px 6px;
+  margin-top:var(--gap);
+}
+.sun svg{display:block;width:100%;height:clamp(54px,9dvh,84px)}
+.sun .cap{
+  font-size:.78rem;
+  color:var(--muted);
+  display:flex;
+  justify-content:space-between;
+  gap:8px;
+  margin-top:2px;
+}
+
+@media (max-height:700px){
+  body.full .sun .cap{display:none}
+  body.full .extras{margin-top:0}
+  body.full .hijri{margin:0}
+}
+
+/* inactive prayer cards collapse to one line in full mode */
+body.full #prayers .card:not(.active){
+  display:flex;
+  justify-content:space-between;
+  align-items:baseline;
+  padding:calc(var(--pad) * .6) 16px;
+}
+body.full #prayers .card:not(.active) .range{margin:0}
+body.full .hero{font-variant-numeric:tabular-nums}
+
+.tag{
+  font-weight:500;
+  letter-spacing:0;
+  color:var(--accent);
+  font-size:.85em;
+}
+
+.tick{
+  position:absolute;
+  top:-3px;
+  width:1px;
+  height:14px;
+  background:#94a3b8;
+}
+.tick.mark{width:2px;background:#7c3aed;top:-5px;height:18px}
+.redzone{
+  position:absolute;
+  top:0;
+  height:100%;
+  background:var(--red);
+  opacity:.55;
+  border-radius:0 99px 99px 0;
+}
+
+.extras{
+  display:flex !important;
+  flex-wrap:wrap;
+  gap:6px;
+  margin-top:calc(var(--gap) / 2);
+}
+body:not(.full) .extras{display:none !important}
+.chip2{
+  background:#fff;
+  border-radius:99px;
+  padding:5px 10px;
+  font-size:.78rem;
+  color:var(--muted);
+  box-shadow:var(--card-shadow);
+  white-space:nowrap;
+}
+.chip2 b{color:var(--text);font-weight:600}
+.chip2 .pdot{
+  display:inline-block;width:7px;height:7px;border-radius:50%;
+  background:#7c3aed;margin-right:4px;vertical-align:middle;
+}
+
 /* ---------- Location sheet ---------- */
 
 .overlay{
@@ -302,17 +402,27 @@ body{
 
 <body>
 
+<div id="tint"></div>
+
 <div class="header" id="header">
   <div>
     <div id="clock" class="time"></div>
     <div id="day" class="day"></div>
     <div id="date" class="day"></div>
+    <div id="hijri" class="day fx"></div>
   </div>
-  <div id="loc" class="loc"></div>
+  <div class="loc">
+    <div id="loc"></div>
+    <div id="qibla" class="fx qibla"></div>
+  </div>
 </div>
 
 <div class="main">
+  <div id="sun" class="card fx sun"></div>
+
   <div id="prayers"></div>
+
+  <div id="extras" class="fx extras"></div>
 
   <div>
     <div class="section">Restricted Times</div>
@@ -343,6 +453,15 @@ body{
     <div class="field">
       Time zone
       <select id="fTz"></select>
+    </div>
+
+    <div class="field">
+      Hijri date adjust (days)
+      <select id="fHadj">
+        <option value="-2">−2</option><option value="-1">−1</option>
+        <option value="0">0</option>
+        <option value="1">+1</option><option value="2">+2</option>
+      </select>
     </div>
 
     <button class="btn" id="gps" style="width:100%">Use current location (GPS)</button>
@@ -439,10 +558,22 @@ function tShort(d){
   return t12(d).replace(/\s?[AP]M$/,'');
 }
 
+let FULL = false;
+try{ FULL = localStorage.getItem('salahFull') === '1'; }catch(e){}
+
+let HADJ = 0;
+try{ HADJ = parseInt(localStorage.getItem('salahHijriAdj')) || 0; }catch(e){}
+
+function t12s(d){
+  return new Intl.DateTimeFormat('en-US',{
+    hour:'numeric', minute:'2-digit', second:'2-digit', hour12:true, timeZone:LOC.tz
+  }).format(d);
+}
+
 function clock(){
   const n = new Date();
 
-  document.getElementById('clock').textContent = t12(n);
+  document.getElementById('clock').textContent = FULL ? t12s(n) : t12(n);
 
   document.getElementById('day').textContent =
     new Intl.DateTimeFormat('en-US',{
@@ -460,12 +591,22 @@ function clock(){
 }
 
 // Today's calendar date at the selected location (not the phone's)
-function locYMD(){
+function locYMD(at){
   const p = {};
   new Intl.DateTimeFormat('en-US',{
     timeZone:LOC.tz, year:'numeric', month:'numeric', day:'numeric'
-  }).formatToParts(new Date()).forEach(x => p[x.type] = +x.value);
+  }).formatToParts(at || new Date()).forEach(x => p[x.type] = +x.value);
   return p;
+}
+
+// Offset of the location's clock from UTC at instant d (ms)
+function tzOffset(d){
+  const p = {};
+  new Intl.DateTimeFormat('en-US',{
+    timeZone:LOC.tz, hourCycle:'h23',
+    year:'numeric', month:'numeric', day:'numeric', hour:'numeric', minute:'numeric', second:'numeric'
+  }).formatToParts(d).forEach(x => p[x.type] = +x.value);
+  return Date.UTC(p.year, p.month-1, p.day, p.hour, p.minute, p.second) - Math.floor(d.getTime()/1000)*1000;
 }
 
 // Prayer times for the location's calendar day `offset` days from today
@@ -484,6 +625,31 @@ const addMin = (d,m) => new Date(d.getTime() + m*60000);
 const MIN = 60000;
 const up   = d => new Date(Math.ceil(d.getTime() / MIN) * MIN);
 const down = d => new Date(Math.floor(d.getTime() / MIN) * MIN);
+
+// Hijri date (Umm al-Qura) of the location's calendar date containing instant `at`
+function hijriParts(at, extraDays){
+  const t = locYMD(at);
+  const d = new Date(Date.UTC(t.year, t.month-1, t.day + HADJ + (extraDays||0), 12));
+  const f = o => new Intl.DateTimeFormat('en-US-u-ca-islamic-umalqura', {...o, timeZone:'UTC'});
+  const p = {};
+  f({day:'numeric', month:'numeric', year:'numeric'}).formatToParts(d).forEach(x => {
+    if(x.type !== 'literal') p[x.type] = parseInt(x.value);
+  });
+  p.text = f({day:'numeric', month:'long', year:'numeric'}).format(d).replace(/\s*AH$/,'') + ' AH';
+  return p;
+}
+
+const dur = ms => {
+  const s = Math.max(0, Math.floor(ms/1000));
+  return FULL
+    ? `${Math.floor(s/3600)}h ${Math.floor(s%3600/60)}m ${String(s%60).padStart(2,'0')}s`
+    : `${Math.floor(s/3600)}h ${Math.floor(s%3600/60)}m`;
+};
+
+function setHTML(id, html){
+  const el = document.getElementById(id);
+  if(el._h !== html){ el.innerHTML = html; el._h = html; }
+}
 
 function render(){
 
@@ -507,6 +673,24 @@ function render(){
     }
   ];
 
+  const restricted = [
+    {name:'Sunrise', start:down(today.Sunrise),           end:up(addMin(today.Sunrise,15))},
+    {name:'Zenith',  start:down(addMin(today.Dhuhr,-3)),  end:up(today.Dhuhr)},
+    {name:'Sunset',  start:down(addMin(today.Maghrib,-15)), end:up(today.Maghrib)}
+  ];
+
+  // Night used for Islamic midnight / last third (sunset -> Fajr)
+  const nSet  = afterMidnightBeforeFajr ? yest.Maghrib : today.Maghrib;
+  const nFajr = afterMidnightBeforeFajr ? today.Fajr   : tmrw.Fajr;
+  const night = nFajr - nSet;
+  const midnight  = down(new Date(nSet.getTime() + night/2));     // end of preferred Isha: early side
+  const lastThird = up(new Date(nSet.getTime() + night*2/3));     // a start: late side
+
+  // Labels for full mode
+  const isFriday = new Intl.DateTimeFormat('en-US',{weekday:'short', timeZone:LOC.tz}).format(now) === 'Fri';
+  const hToday = FULL ? hijriParts(now) : null;
+  const ramadanToday = FULL && hToday.month === 9;
+
   let active = windows.find(w => now >= w.start && now < w.end) || null;
   let next = null;
 
@@ -525,60 +709,197 @@ function render(){
 
     if(isActive){
       const p = (now - w.start) / (w.end - w.start);
-      const rem = Math.floor((w.end - now) / 60000);
+      const pos = t => Math.min(100, Math.max(0, (t - w.start) / (w.end - w.start) * 100));
+
+      let marks = '';
+      if(FULL){
+        // hour ticks on the location's clock
+        const off = tzOffset(w.start);
+        const H = 3600000;
+        for(let t = Math.ceil((w.start.getTime() + off) / H) * H - off; t < w.end.getTime(); t += H){
+          if(t > w.start.getTime()) marks += `<div class="tick" style="left:${pos(t)}%"></div>`;
+        }
+        if(w.name === 'Asr'){
+          const z = restricted[2];
+          marks += `<div class="redzone" style="left:${pos(z.start)}%;width:${100 - pos(z.start)}%"></div>`;
+        }
+        if(w.name === 'Isha'){
+          marks += `<div class="tick mark" style="left:${pos(midnight)}%"></div>`;
+          marks += `<div class="tick mark" style="left:${pos(lastThird)}%"></div>`;
+        }
+      }
 
       extra = `
       <div class="hero">
-        ${Math.floor(rem/60)}h ${rem%60}m remaining
+        ${dur(w.end - now)} remaining
       </div>
       <div class="bar">
         <div class="fill" style="width:${p*100}%"></div>
+        ${marks}
         <div class="dot" style="left:${p*100}%"></div>
       </div>`;
     }
 
     if(isNext){
-      const rem = Math.floor((w.start - now) / 60000);
-
       extra = `
       <div class="hero">
-        ${Math.floor(rem/60)}h ${rem%60}m until start
+        ${dur(w.start - now)} until start
       </div>`;
+    }
+
+    let label = w.name;
+    if(FULL){
+      if(w.name === 'Dhuhr' && isFriday) label = `Jumu'ah`;
+      if(w.name === 'Maghrib' && ramadanToday) label += ` <span class="tag">· Iftar</span>`;
     }
 
     html += `
     <div class="card ${isActive || isNext ? 'active' : ''}">
-      <div class="name">${w.name}</div>
+      <div class="name">${label}</div>
       <div class="range">${t12(w.start)} → ${t12(w.end)}</div>
       ${extra}
     </div>`;
   });
 
-  document.getElementById('prayers').innerHTML = html;
+  setHTML('prayers', html);
 
-  const restricted = [
-    {name:'Sunrise', start:down(today.Sunrise),           end:up(addMin(today.Sunrise,15))},
-    {name:'Zenith',  start:down(addMin(today.Dhuhr,-3)),  end:up(today.Dhuhr)},
-    {name:'Sunset',  start:down(addMin(today.Maghrib,-15)), end:up(today.Maghrib)}
-  ];
-
-  document.getElementById('restricted').innerHTML = restricted.map(r => {
+  setHTML('restricted', restricted.map(r => {
     const on = now >= r.start && now < r.end;
     return `
-    <div class="card ${on ? 'forbidden' : ''}">
+    <div class="card ${on ? 'forbidden' : ''}" data-name="${r.name}">
       <div class="name">${r.name}</div>
       <div class="range">${tShort(r.start)} → ${tShort(r.end)}</div>
     </div>`;
-  }).join('');
+  }).join(''));
 
   document.getElementById('loc').textContent = LOC.name;
+
+  // ----- Full mode extras -----
+  const tint = document.getElementById('tint');
+
+  if(!FULL){
+    tint.style.opacity = 0;
+    return;
+  }
+
+  // 1. background warms toward red in the last 20% of the running waqt
+  let warm = 0;
+  if(active){
+    const p = (now - active.start) / (active.end - active.start);
+    if(p > 0.8) warm = (p - 0.8) / 0.2;
+  }
+  tint.style.opacity = (warm * 0.3).toFixed(3);
+
+  // 7. Hijri date — Islamic day begins at Maghrib
+  const afterMaghrib = now >= up(today.Maghrib);
+  const hNow = afterMaghrib ? hijriParts(now, 1) : hToday;
+  document.getElementById('hijri').textContent = hNow.text + (afterMaghrib ? ' (from Maghrib)' : '');
+
+  // 11. Qibla
+  const q = PT.qibla(LOC.lat, LOC.lng);
+  document.getElementById('qibla').innerHTML =
+    `Qibla ${q.bearing.toFixed(0)}°<br>${Math.round(q.km).toLocaleString('en-US')} km`;
+
+  // 4–6. Sun path
+  setHTML('sun', sunPath(now, today, yest));
+
+  // 10 & 9. Extra times
+  const nextFajr = now < today.Fajr ? today.Fajr : tmrw.Fajr;
+  const sehriRamadan = hijriParts(nextFajr).month === 9;
+  const duhaStart = restricted[0].end, duhaEnd = restricted[1].start;
+
+  let ex = `
+    <span class="chip2">Ishraq/Duha <b>${t12(duhaStart)} → ${t12(duhaEnd)}</b></span>
+    <span class="chip2"><span class="pdot"></span>Midnight <b>${t12(midnight)}</b></span>
+    <span class="chip2"><span class="pdot"></span>Last third <b>${t12(lastThird)}</b></span>`;
+  if(sehriRamadan){
+    ex = `<span class="chip2">Sehri ends <b>${t12(down(nextFajr))}</b></span>` + ex;
+  }
+  setHTML('extras', ex);
 }
 
-// Re-render exactly on each minute boundary so red/blue states switch on time
+// Sun's height through the location's day, with prayer markers
+function sunPath(now, today, yest){
+  const W = 300, Hh = 70;
+  const t = locYMD(now);
+  const mid0 = Date.UTC(t.year, t.month-1, t.day) - tzOffset(now);   // local midnight
+  const DAY = 86400000;
+
+  const alt = d => PT.altitude(d, LOC.lat, LOC.lng);
+  const noonAlt = alt(today.Dhuhr);
+  const yMax = Math.max(20, noonAlt + 6), yMin = -25;
+  const X = ms => (ms - mid0) / DAY * W;
+  const Y = a => (yMax - Math.max(yMin, Math.min(yMax, a))) / (yMax - yMin) * Hh;
+
+  let dayPts = '', nightPts = '', segs = [];
+  let cur = null, curAbove = null;
+  for(let i = 0; i <= 144; i++){
+    const ms = mid0 + i * DAY / 144;
+    const a = alt(new Date(ms));
+    const above = a >= 0;
+    if(above !== curAbove){
+      if(cur) segs.push(cur);
+      cur = {above, pts: cur ? [cur.pts[cur.pts.length-1]] : []};
+      curAbove = above;
+    }
+    cur.pts.push(`${X(ms).toFixed(1)},${Y(a).toFixed(1)}`);
+  }
+  segs.push(cur);
+
+  const paths = segs.map(s =>
+    `<polyline points="${s.pts.join(' ')}" fill="none" stroke="${s.above ? '#f59e0b' : '#94a3b8'}"
+      stroke-width="${s.above ? 2.2 : 1.5}" stroke-linecap="round"/>`).join('');
+
+  const y0 = Y(0), y18 = Y(-18);
+  const mk = [['F',today.Fajr],['S',today.Sunrise],['D',today.Dhuhr],['A',today.Asr],['M',today.Maghrib],['I',today.Isha]]
+    .map(([l,d]) => {
+      const x = X(d.getTime()), y = Y(alt(d));
+      return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.2" fill="#2563eb"/>
+              <text x="${x.toFixed(1)}" y="${(y - 5).toFixed(1)}" font-size="9" text-anchor="middle" fill="#64748b">${l}</text>`;
+    }).join('');
+
+  const aNow = alt(now);
+  const sx = X(now.getTime()), sy = Y(aNow);
+
+  const svg = `
+  <svg viewBox="-4 -10 308 ${Hh + 14}" preserveAspectRatio="none">
+    <rect x="0" y="${y0.toFixed(1)}" width="${W}" height="${(Hh - y0).toFixed(1)}" fill="#f1f5f9"/>
+    <line x1="0" x2="${W}" y1="${y0.toFixed(1)}" y2="${y0.toFixed(1)}" stroke="#cbd5e1" stroke-width="1"/>
+    <line x1="0" x2="${W}" y1="${y18.toFixed(1)}" y2="${y18.toFixed(1)}" stroke="#cbd5e1" stroke-width=".8" stroke-dasharray="3 3"/>
+    <text x="2" y="${(y18 - 2).toFixed(1)}" font-size="8" fill="#94a3b8">−18° (Fajr / Isha)</text>
+    <text x="2" y="${(y0 - 2).toFixed(1)}" font-size="8" fill="#94a3b8">horizon</text>
+    ${paths}
+    ${mk}
+    <line x1="${sx.toFixed(1)}" x2="${sx.toFixed(1)}" y1="-8" y2="${Hh}" stroke="#2563eb" stroke-width=".6" opacity=".35"/>
+    <circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="5" fill="${aNow >= 0 ? '#f59e0b' : '#64748b'}" stroke="#fff" stroke-width="1.5"/>
+  </svg>`;
+
+  // Day length vs yesterday
+  const len = today.Maghrib - today.Sunrise;
+  const diff = len - (yest.Maghrib - yest.Sunrise);
+  const hm = ms => `${Math.floor(ms/3600000)}h ${Math.floor(ms%3600000/60000)}m`;
+  const ds = Math.round(Math.abs(diff)/1000);
+  const diffTxt = `${diff < 0 ? '−' : '+'}${Math.floor(ds/60)}m ${ds%60}s`;
+
+  const altTxt = aNow >= 0
+    ? `Sun ${aNow.toFixed(1)}° above horizon`
+    : `Sun ${(-aNow).toFixed(1)}° below${aNow > -18 ? ' · twilight' : ''}`;
+
+  return `${svg}<div class="cap"><span>${altTxt}</span><span>Day ${hm(len)} (${diffTxt})</span></div>`;
+}
+
+function applyMode(){
+  document.body.classList.toggle('full', FULL);
+}
+
+// Re-render on each boundary: every second in full mode, every minute otherwise
+let TT = null;
 function tick(){
+  clearTimeout(TT);
   clock();
   render();
-  setTimeout(tick, 60000 - (Date.now() % 60000) + 50);
+  const step = FULL ? 1000 : 60000;
+  TT = setTimeout(tick, step - (Date.now() % step) + 30);
 }
 
 /* ---------- Location picker (long press on header) ---------- */
@@ -589,6 +910,7 @@ const fLat = document.getElementById('fLat');
 const fLng = document.getElementById('fLng');
 const msg = document.getElementById('msg');
 const fTz = document.getElementById('fTz');
+const fHadj = document.getElementById('fHadj');
 
 (function fillTzList(){
   let zones = [];
@@ -610,6 +932,7 @@ function fill(l){
   fLat.value = l.lat;
   fLng.value = l.lng;
   setTz(l.tz || guessTz(l.lat, l.lng));
+  fHadj.value = String(HADJ);
   msg.textContent = '';
   markChip();
 }
@@ -667,7 +990,11 @@ document.getElementById('save').onclick = () => {
     tz: fTz.value || guessTz(lat, lng)
   };
 
-  try{ localStorage.setItem(LOC_KEY, JSON.stringify(LOC)); }catch(e){}
+  HADJ = parseInt(fHadj.value) || 0;
+  try{
+    localStorage.setItem(LOC_KEY, JSON.stringify(LOC));
+    localStorage.setItem('salahHijriAdj', String(HADJ));
+  }catch(e){}
 
   closeSheet();
   clock();
@@ -694,15 +1021,16 @@ document.getElementById('gps').onclick = () => {
   );
 };
 
-(function longPress(el, ms){
+function longPress(el, ms, action, accept){
   let timer = null, sx = 0, sy = 0;
 
   el.addEventListener('pointerdown', e => {
+    if(accept && !accept(e)) return;
     sx = e.clientX; sy = e.clientY;
     timer = setTimeout(() => {
       timer = null;
       if(navigator.vibrate) navigator.vibrate(20);
-      openSheet();
+      action();
     }, ms);
   });
 
@@ -715,10 +1043,21 @@ document.getElementById('gps').onclick = () => {
     if(Math.hypot(e.clientX - sx, e.clientY - sy) > 10) cancel();
   });
   el.addEventListener('contextmenu', e => e.preventDefault());
-})(document.getElementById('header'), 600);
+}
+
+longPress(document.getElementById('header'), 600, openSheet);
+
+// Hidden toggle: long-press the Zenith card
+longPress(document.getElementById('restricted'), 800, () => {
+  FULL = !FULL;
+  try{ localStorage.setItem('salahFull', FULL ? '1' : '0'); }catch(e){}
+  applyMode();
+  tick();
+}, e => { const c = e.target.closest('.card'); return c && c.dataset.name === 'Zenith'; });
 
 /* ---------- Start ---------- */
 
+applyMode();
 tick();
 
 if('serviceWorker' in navigator){

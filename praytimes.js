@@ -69,7 +69,24 @@ const PT = (() => {
     };
   }
 
-  return { compute };
+  // Sun's altitude (degrees, airless geometric) at instant `date`
+  function altitude(date, lat, lng) {
+    const ms = date.getTime();
+    const { decl, eqt } = sunPos(ms / 86400000 + 2440587.5);
+    const utcH = fix(ms / 3600000, 24);
+    const H = (utcH + lng / 15 + eqt - 12) * 15;      // hour angle
+    return asin(sin(lat) * sin(decl) + cos(lat) * cos(decl) * cos(H));
+  }
+
+  // Great-circle bearing (deg from true north) and distance (km) to the Kaaba
+  function qibla(lat, lng) {
+    const kLat = 21.422487, kLng = 39.826206, dL = kLng - lng;
+    const brg = fix(atan2(sin(dL) * cos(kLat), cos(lat) * sin(kLat) - sin(lat) * cos(kLat) * cos(dL)), 360);
+    const h = Math.sin(rad(kLat - lat) / 2) ** 2 + cos(lat) * cos(kLat) * Math.sin(rad(dL) / 2) ** 2;
+    return { bearing: brg, km: 2 * 6371 * Math.asin(Math.sqrt(h)) };
+  }
+
+  return { compute, altitude, qibla };
 })();
 
 if (typeof module !== 'undefined') module.exports = PT;
