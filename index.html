@@ -4,7 +4,7 @@
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#2563eb">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Salah Dashboard</title>
 
 <style>
@@ -26,20 +26,39 @@
   --accent: #2563eb;
   --accent-ring: rgba(37,99,235,.15);
 
+  /* Forbidden */
+  --red: #dc2626;
+  --red-bg: #fef2f2;
+  --red-text: #b91c1c;
+
   /* Progress bar */
   --bar-bg: #e5e7eb;
+
+  /* Vertical rhythm scales with screen height so everything fits one screen */
+  --gap: clamp(6px, 1.2dvh, 12px);
+  --pad: clamp(10px, 1.7dvh, 16px);
 }
 
+*{box-sizing:border-box}
+
+html,body{height:100%}
+
 body{
-  margin:0;
-  padding:20px;
+  margin:0 auto;
+  padding:clamp(12px,2.2dvh,20px) 20px;
   max-width:700px;
-  margin:auto;
+  height:100dvh;
+  overflow:hidden;
+  display:flex;
+  flex-direction:column;
   font-family:var(--font);
   background:var(--bg);
   background-size:400% 400%;
   animation:bg 40s ease infinite;
   color:var(--text);
+  -webkit-user-select:none;
+  user-select:none;
+  -webkit-touch-callout:none;
 }
 
 @keyframes bg{
@@ -47,26 +66,51 @@ body{
   to{background-position:100% 50%}
 }
 
+.header{
+  display:flex;
+  justify-content:space-between;
+  align-items:flex-start;
+  touch-action:manipulation;
+  cursor:pointer;
+}
+
 .time{
-  font-size:3rem;
+  font-size:clamp(2rem,6.5dvh,3rem);
   font-weight:700;
+  line-height:1.1;
 }
 
 .day{
   color:var(--muted);
-  margin-bottom:5px;
+  margin-bottom:2px;
+}
+
+.loc{
+  color:var(--muted);
+  font-size:.95rem;
+  padding-top:.6em;
+  text-align:right;
+}
+
+.main{
+  flex:1;
+  display:flex;
+  flex-direction:column;
+  justify-content:space-evenly;
+  min-height:0;
 }
 
 .card{
   background:var(--card-bg);
   border-radius:24px;
-  padding:16px;
-  margin:12px 0;
+  padding:var(--pad) 16px;
+  margin:calc(var(--gap) / 2) 0;
   box-shadow:var(--card-shadow);
+  border:2px solid transparent;
 }
 
 .active{
-  border:2px solid var(--accent);
+  border-color:var(--accent);
 }
 
 .name{
@@ -76,11 +120,11 @@ body{
 
 .range{
   color:var(--muted);
-  margin-top:4px;
+  margin-top:2px;
 }
 
 .hero{
-  margin-top:12px;
+  margin-top:calc(var(--gap) * .8);
   font-size:1.1rem;
   font-weight:600;
 }
@@ -90,7 +134,8 @@ body{
   background:var(--bar-bg);
   border-radius:99px;
   position:relative;
-  margin-top:12px;
+  margin-top:calc(var(--gap) * .9);
+  margin-bottom:4px;
 }
 
 .fill{
@@ -111,10 +156,145 @@ body{
 }
 
 .section{
-  margin-top:24px;
+  margin-top:var(--gap);
   color:var(--muted);
   text-transform:uppercase;
   font-size:.85rem;
+}
+
+.restricted{
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:10px;
+}
+
+.restricted .card{
+  border-radius:18px;
+  padding:var(--pad) 12px;
+  margin:calc(var(--gap) / 2) 0 0;
+}
+
+.restricted .range{
+  font-size:.9rem;
+  white-space:nowrap;
+}
+
+.forbidden{
+  border-color:var(--red);
+  background:var(--red-bg);
+  color:var(--red-text);
+}
+
+.forbidden .range{
+  color:var(--red-text);
+}
+
+/* ---------- Location sheet ---------- */
+
+.overlay{
+  position:fixed;
+  inset:0;
+  background:rgba(15,23,42,.35);
+  display:none;
+  align-items:flex-end;
+  justify-content:center;
+  z-index:10;
+}
+
+.overlay.open{display:flex}
+
+.sheet{
+  background:#fff;
+  width:100%;
+  max-width:700px;
+  max-height:88dvh;
+  overflow:auto;
+  border-radius:24px 24px 0 0;
+  padding:20px;
+  -webkit-user-select:auto;
+  user-select:auto;
+}
+
+.sheet h3{
+  margin:0 0 12px;
+  font-size:1.1rem;
+}
+
+.cities{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  margin-bottom:16px;
+}
+
+.chip{
+  border:1px solid #e2e8f0;
+  background:#f8fafc;
+  border-radius:99px;
+  padding:8px 14px;
+  font:inherit;
+  color:var(--text);
+}
+
+.chip.sel{
+  border-color:var(--accent);
+  background:#eff6ff;
+  color:var(--accent);
+}
+
+.field{
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+  margin-bottom:10px;
+  font-size:.85rem;
+  color:var(--muted);
+}
+
+.field input{
+  font:inherit;
+  font-size:1rem;
+  color:var(--text);
+  padding:10px 12px;
+  width:100%;
+  min-width:0;
+  border:1px solid #e2e8f0;
+  border-radius:12px;
+}
+
+.row2{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+}
+
+.btns{
+  display:flex;
+  gap:10px;
+  margin-top:8px;
+}
+
+.btn{
+  flex:1;
+  font:inherit;
+  padding:12px;
+  border-radius:14px;
+  border:1px solid #e2e8f0;
+  background:#fff;
+  color:var(--text);
+}
+
+.btn.primary{
+  background:var(--accent);
+  border-color:var(--accent);
+  color:#fff;
+}
+
+.msg{
+  min-height:1.2em;
+  font-size:.85rem;
+  color:var(--red-text);
+  margin-top:4px;
 }
 
 </style>
@@ -122,22 +302,80 @@ body{
 
 <body>
 
-<div id="clock" class="time"></div>
-<div id="day" class="day"></div>
-<div id="date" class="day"></div>
+<div class="header" id="header">
+  <div>
+    <div id="clock" class="time"></div>
+    <div id="day" class="day"></div>
+    <div id="date" class="day"></div>
+  </div>
+  <div id="loc" class="loc"></div>
+</div>
 
-<div id="prayers"></div>
+<div class="main">
+  <div id="prayers"></div>
 
-<div class="section">Restricted Times</div>
-<div id="restricted"></div>
+  <div>
+    <div class="section">Restricted Times</div>
+    <div id="restricted" class="restricted"></div>
+  </div>
+</div>
 
+<div class="overlay" id="overlay">
+  <div class="sheet">
+    <h3>Location</h3>
+    <div class="cities" id="cities"></div>
+
+    <div class="field">
+      Name
+      <input id="fName" type="text" placeholder="e.g. Home">
+    </div>
+    <div class="row2">
+      <div class="field">
+        Latitude
+        <input id="fLat" type="text" inputmode="decimal" placeholder="23.8103">
+      </div>
+      <div class="field">
+        Longitude
+        <input id="fLng" type="text" inputmode="decimal" placeholder="90.4125">
+      </div>
+    </div>
+
+    <button class="btn" id="gps" style="width:100%">Use current location (GPS)</button>
+    <div class="msg" id="msg"></div>
+
+    <div class="btns">
+      <button class="btn" id="cancel">Cancel</button>
+      <button class="btn primary" id="save">Save</button>
+    </div>
+  </div>
+</div>
+
+<script src="praytimes.js"></script>
 <script>
-const LAT = 23.8103;
-const LNG = 90.4125;
 
-function key(){
-  return "prayerTimes_" + new Date().toISOString().split('T')[0];
+const CITIES = [
+  {name:'Dhaka',      lat:23.8103, lng:90.4125},
+  {name:'Chattogram', lat:22.3569, lng:91.7832},
+  {name:'Sylhet',     lat:24.8949, lng:91.8687},
+  {name:'Khulna',     lat:22.8456, lng:89.5403},
+  {name:'Rajshahi',   lat:24.3745, lng:88.6042},
+  {name:'Barishal',   lat:22.7010, lng:90.3535},
+  {name:'Rangpur',    lat:25.7439, lng:89.2752},
+  {name:'Mymensingh', lat:24.7471, lng:90.4203},
+  {name:'Cumilla',    lat:23.4607, lng:91.1809}
+];
+
+const LOC_KEY = 'salahLocation';
+
+function loadLoc(){
+  try{
+    const l = JSON.parse(localStorage.getItem(LOC_KEY));
+    if(l && isFinite(l.lat) && isFinite(l.lng)) return l;
+  }catch(e){}
+  return CITIES[0];
 }
+
+let LOC = loadLoc();
 
 function t12(d){
   return new Intl.DateTimeFormat('en-US',{
@@ -145,6 +383,11 @@ function t12(d){
     minute:'2-digit',
     hour12:true
   }).format(d);
+}
+
+// short form for the narrow restricted cards: "6:21"
+function tShort(d){
+  return t12(d).replace(/\s?[AP]M$/,'');
 }
 
 function clock(){
@@ -165,140 +408,69 @@ function clock(){
     }).format(n);
 }
 
-function makeTime(str,offset=0){
-  const [h,m] = str.split(':').map(Number);
-
+// Prayer times for the local calendar day `offset` days from today
+function timesFor(offset){
   const d = new Date();
-
   d.setDate(d.getDate() + offset);
-  d.setHours(h,m,0,0);
-
-  return d;
+  return PT.compute(d.getFullYear(), d.getMonth()+1, d.getDate(), LOC.lat, LOC.lng);
 }
 
-async function getTimes(){
+const addMin = (d,m) => new Date(d.getTime() + m*60000);
 
-  const cached = localStorage.getItem(key());
-
-  if(cached){
-    return JSON.parse(cached);
-  }
-
-  const r = await fetch(
-    `https://api.aladhan.com/v1/timings?latitude=${LAT}&longitude=${LNG}&method=1`
-  );
-
-  const j = await r.json();
-
-  const data = {
-    Fajr:j.data.timings.Fajr,
-    Sunrise:j.data.timings.Sunrise,
-    Dhuhr:j.data.timings.Dhuhr,
-    Asr:j.data.timings.Asr,
-    Maghrib:j.data.timings.Maghrib,
-    Isha:j.data.timings.Isha
-  };
-
-  localStorage.setItem(key(),JSON.stringify(data));
-
-  return data;
-}
-
-function render(data){
+function render(){
 
   const now = new Date();
 
-const afterMidnightBeforeFajr =
-  now < makeTime(data.Fajr);
+  const today = timesFor(0);
+  const yest  = timesFor(-1);
+  const tmrw  = timesFor(1);
 
-const windows = [
-    {
-      name:'Fajr',
-      start:makeTime(data.Fajr),
-      end:makeTime(data.Sunrise)
-    },
-    {
-      name:'Dhuhr',
-      start:makeTime(data.Dhuhr),
-      end:makeTime(data.Asr)
-    },
-    {
-      name:'Asr',
-      start:makeTime(data.Asr),
-      end:makeTime(data.Maghrib)
-    },
-    {
-      name:'Maghrib',
-      start:makeTime(data.Maghrib),
-      end:makeTime(data.Isha)
-    },
+  const afterMidnightBeforeFajr = now < today.Fajr;
+
+  const windows = [
+    {name:'Fajr',    start:today.Fajr,    end:today.Sunrise},
+    {name:'Dhuhr',   start:today.Dhuhr,   end:today.Asr},
+    {name:'Asr',     start:today.Asr,     end:today.Maghrib},
+    {name:'Maghrib', start:today.Maghrib, end:today.Isha},
     {
       name:'Isha',
-      start: afterMidnightBeforeFajr
-        ? makeTime(data.Isha,-1)
-        : makeTime(data.Isha),
-      end: afterMidnightBeforeFajr
-        ? makeTime(data.Fajr)
-        : makeTime(data.Fajr,1)
+      start: afterMidnightBeforeFajr ? yest.Isha  : today.Isha,
+      end:   afterMidnightBeforeFajr ? today.Fajr : tmrw.Fajr
     }
   ];
 
-  let active = null;
+  let active = windows.find(w => now >= w.start && now < w.end) || null;
   let next = null;
 
-  // Find active prayer
-  for(const w of windows){
-    if(now >= w.start && now < w.end){
-      active = w;
-      break;
-    }
-  }
-
-  // Only determine next prayer if nothing is active
   if(!active){
-    next = windows.find(w => now < w.start);
-
-    if(!next){
-      next = windows[0];
-    }
+    next = windows.find(w => now < w.start) || windows[0];
   }
 
-  const root = document.getElementById('prayers');
-
-  root.innerHTML = '';
+  let html = '';
 
   windows.forEach(w => {
 
-    const highlight =
-      (active && active.name === w.name) ||
-      (!active && next && next.name === w.name);
+    const isActive = active && active.name === w.name;
+    const isNext = !active && next && next.name === w.name;
 
     let extra = '';
 
-    if(active && active.name === w.name){
-
+    if(isActive){
       const p = (now - w.start) / (w.end - w.start);
-
-      const rem = Math.floor(
-        (w.end - now) / 60000
-      );
+      const rem = Math.floor((w.end - now) / 60000);
 
       extra = `
       <div class="hero">
         ${Math.floor(rem/60)}h ${rem%60}m remaining
       </div>
-
       <div class="bar">
         <div class="fill" style="width:${p*100}%"></div>
         <div class="dot" style="left:${p*100}%"></div>
       </div>`;
     }
 
-    if(!active && next && next.name === w.name){
-
-      const rem = Math.floor(
-        (w.start - now) / 60000
-      );
+    if(isNext){
+      const rem = Math.floor((w.start - now) / 60000);
 
       extra = `
       <div class="hero">
@@ -306,67 +478,161 @@ const windows = [
       </div>`;
     }
 
-    root.innerHTML += `
-    <div class="card ${highlight ? 'active' : ''}">
+    html += `
+    <div class="card ${isActive || isNext ? 'active' : ''}">
       <div class="name">${w.name}</div>
-      <div class="range">
-        ${t12(w.start)} → ${t12(w.end)}
-      </div>
+      <div class="range">${t12(w.start)} → ${t12(w.end)}</div>
       ${extra}
     </div>`;
   });
 
-  const sunrise = makeTime(data.Sunrise);
-  const dhuhr = makeTime(data.Dhuhr);
-  const maghrib = makeTime(data.Maghrib);
+  document.getElementById('prayers').innerHTML = html;
 
-  document.getElementById('restricted').innerHTML = `
-    <div class="card">
-      Sunrise<br>
-      ${t12(sunrise)}
-      →
-      ${t12(new Date(sunrise.getTime()+15*60000))}
-    </div>
+  const restricted = [
+    {name:'Sunrise', start:today.Sunrise,           end:addMin(today.Sunrise,15)},
+    {name:'Zenith',  start:addMin(today.Dhuhr,-3),  end:today.Dhuhr},
+    {name:'Sunset',  start:addMin(today.Maghrib,-15), end:today.Maghrib}
+  ];
 
-    <div class="card">
-      Zenith<br>
-      ${t12(new Date(dhuhr.getTime()-3*60000))}
-      →
-      ${t12(dhuhr)}
-    </div>
-
-    <div class="card">
-      Sunset<br>
-      ${t12(new Date(maghrib.getTime()-15*60000))}
-      →
-      ${t12(maghrib)}
+  document.getElementById('restricted').innerHTML = restricted.map(r => {
+    const on = now >= r.start && now < r.end;
+    return `
+    <div class="card ${on ? 'forbidden' : ''}">
+      <div class="name">${r.name}</div>
+      <div class="range">${tShort(r.start)} → ${tShort(r.end)}</div>
     </div>`;
+  }).join('');
+
+  document.getElementById('loc').textContent = LOC.name;
 }
 
-(async()=>{
-
+// Re-render exactly on each minute boundary so red/blue states switch on time
+function tick(){
   clock();
-  setInterval(clock,1000);
+  render();
+  setTimeout(tick, 60000 - (Date.now() % 60000) + 50);
+}
 
-  try{
+/* ---------- Location picker (long press on header) ---------- */
 
-    const data = await getTimes();
+const overlay = document.getElementById('overlay');
+const fName = document.getElementById('fName');
+const fLat = document.getElementById('fLat');
+const fLng = document.getElementById('fLng');
+const msg = document.getElementById('msg');
 
-    render(data);
+function fill(l){
+  fName.value = l.name;
+  fLat.value = l.lat;
+  fLng.value = l.lng;
+  msg.textContent = '';
+  markChip();
+}
 
-    setInterval(()=>{
-      render(data);
-    },60000);
+function markChip(){
+  document.querySelectorAll('.chip').forEach(c => {
+    const city = CITIES[c.dataset.i];
+    c.classList.toggle('sel',
+      Number(fLat.value) === city.lat && Number(fLng.value) === city.lng);
+  });
+}
 
-  }catch(e){
+document.getElementById('cities').innerHTML = CITIES.map((c,i) =>
+  `<button class="chip" data-i="${i}">${c.name}</button>`).join('');
 
-    document.body.insertAdjacentHTML(
-      'beforeend',
-      '<div class="card">Could not download prayer times from Aladhan.</div>'
-    );
+document.getElementById('cities').addEventListener('click', e => {
+  const c = e.target.closest('.chip');
+  if(c) fill(CITIES[c.dataset.i]);
+});
+
+[fLat,fLng].forEach(el => el.addEventListener('input', markChip));
+
+function openSheet(){
+  fill(LOC);
+  overlay.classList.add('open');
+}
+
+function closeSheet(){
+  overlay.classList.remove('open');
+}
+
+document.getElementById('cancel').onclick = closeSheet;
+overlay.addEventListener('click', e => { if(e.target === overlay) closeSheet(); });
+
+document.getElementById('save').onclick = () => {
+  const lat = parseFloat(fLat.value);
+  const lng = parseFloat(fLng.value);
+
+  if(!isFinite(lat) || lat < -66 || lat > 66){
+    msg.textContent = 'Latitude must be between -66 and 66.';
+    return;
+  }
+  if(!isFinite(lng) || lng < -180 || lng > 180){
+    msg.textContent = 'Longitude must be between -180 and 180.';
+    return;
   }
 
-})();
+  LOC = {
+    name: fName.value.trim() || `${lat.toFixed(2)}, ${lng.toFixed(2)}`,
+    lat, lng
+  };
+
+  try{ localStorage.setItem(LOC_KEY, JSON.stringify(LOC)); }catch(e){}
+
+  closeSheet();
+  render();
+};
+
+document.getElementById('gps').onclick = () => {
+  if(!navigator.geolocation){
+    msg.textContent = 'GPS not available on this device.';
+    return;
+  }
+  msg.textContent = 'Getting location…';
+  navigator.geolocation.getCurrentPosition(
+    p => {
+      fLat.value = p.coords.latitude.toFixed(4);
+      fLng.value = p.coords.longitude.toFixed(4);
+      if(!fName.value || CITIES.some(c => c.name === fName.value)) fName.value = 'Current location';
+      msg.textContent = '';
+      markChip();
+    },
+    () => { msg.textContent = 'Could not get location.'; },
+    {enableHighAccuracy:false, timeout:15000, maximumAge:600000}
+  );
+};
+
+(function longPress(el, ms){
+  let timer = null, sx = 0, sy = 0;
+
+  el.addEventListener('pointerdown', e => {
+    sx = e.clientX; sy = e.clientY;
+    timer = setTimeout(() => {
+      timer = null;
+      if(navigator.vibrate) navigator.vibrate(20);
+      openSheet();
+    }, ms);
+  });
+
+  const cancel = () => { if(timer){ clearTimeout(timer); timer = null; } };
+
+  el.addEventListener('pointerup', cancel);
+  el.addEventListener('pointerleave', cancel);
+  el.addEventListener('pointercancel', cancel);
+  el.addEventListener('pointermove', e => {
+    if(Math.hypot(e.clientX - sx, e.clientY - sy) > 10) cancel();
+  });
+  el.addEventListener('contextmenu', e => e.preventDefault());
+})(document.getElementById('header'), 600);
+
+/* ---------- Start ---------- */
+
+tick();
+
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+
 </script>
 
 </body>
