@@ -477,6 +477,14 @@ function timesFor(offset){
 
 const addMin = (d,m) => new Date(d.getTime() + m*60000);
 
+// Safe-side minute rounding (never risk missing a waqt):
+//   waqt start -> next whole minute   (5:11:35 -> 5:12)
+//   waqt end   -> drop seconds        (5:11:35 -> 5:11)
+// Restricted periods use the reverse: start early, end late.
+const MIN = 60000;
+const up   = d => new Date(Math.ceil(d.getTime() / MIN) * MIN);
+const down = d => new Date(Math.floor(d.getTime() / MIN) * MIN);
+
 function render(){
 
   const now = new Date();
@@ -485,17 +493,17 @@ function render(){
   const yest  = timesFor(-1);
   const tmrw  = timesFor(1);
 
-  const afterMidnightBeforeFajr = now < today.Fajr;
+  const afterMidnightBeforeFajr = now < up(today.Fajr);
 
   const windows = [
-    {name:'Fajr',    start:today.Fajr,    end:today.Sunrise},
-    {name:'Dhuhr',   start:today.Dhuhr,   end:today.Asr},
-    {name:'Asr',     start:today.Asr,     end:today.Maghrib},
-    {name:'Maghrib', start:today.Maghrib, end:today.Isha},
+    {name:'Fajr',    start:up(today.Fajr),    end:down(today.Sunrise)},
+    {name:'Dhuhr',   start:up(today.Dhuhr),   end:down(today.Asr)},
+    {name:'Asr',     start:up(today.Asr),     end:down(today.Maghrib)},
+    {name:'Maghrib', start:up(today.Maghrib), end:down(today.Isha)},
     {
       name:'Isha',
-      start: afterMidnightBeforeFajr ? yest.Isha  : today.Isha,
-      end:   afterMidnightBeforeFajr ? today.Fajr : tmrw.Fajr
+      start: up(afterMidnightBeforeFajr ? yest.Isha  : today.Isha),
+      end:   down(afterMidnightBeforeFajr ? today.Fajr : tmrw.Fajr)
     }
   ];
 
@@ -549,9 +557,9 @@ function render(){
   document.getElementById('prayers').innerHTML = html;
 
   const restricted = [
-    {name:'Sunrise', start:today.Sunrise,           end:addMin(today.Sunrise,15)},
-    {name:'Zenith',  start:addMin(today.Dhuhr,-3),  end:today.Dhuhr},
-    {name:'Sunset',  start:addMin(today.Maghrib,-15), end:today.Maghrib}
+    {name:'Sunrise', start:down(today.Sunrise),           end:up(addMin(today.Sunrise,15))},
+    {name:'Zenith',  start:down(addMin(today.Dhuhr,-3)),  end:up(today.Dhuhr)},
+    {name:'Sunset',  start:down(addMin(today.Maghrib,-15)), end:up(today.Maghrib)}
   ];
 
   document.getElementById('restricted').innerHTML = restricted.map(r => {
