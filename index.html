@@ -485,6 +485,8 @@ const MIN = 60000;
 const up   = d => new Date(Math.ceil(d.getTime() / MIN) * MIN);
 const down = d => new Date(Math.floor(d.getTime() / MIN) * MIN);
 
+const islamicMidnight = (sunset, sunrise) => new Date((sunset.getTime() + sunrise.getTime()) / 2);
+
 function render(){
 
   const now = new Date();
@@ -501,9 +503,12 @@ function render(){
     {name:'Asr',     start:up(today.Asr),     end:down(today.Maghrib)},
     {name:'Maghrib', start:up(today.Maghrib), end:down(today.Isha)},
     {
+      // Isha ends at Islamic midnight: halfway between sunset and the next sunrise
       name:'Isha',
-      start: up(afterMidnightBeforeFajr ? yest.Isha  : today.Isha),
-      end:   down(afterMidnightBeforeFajr ? today.Fajr : tmrw.Fajr)
+      start: up(afterMidnightBeforeFajr ? yest.Isha : today.Isha),
+      end:   down(afterMidnightBeforeFajr
+               ? islamicMidnight(yest.Maghrib, today.Sunrise)
+               : islamicMidnight(today.Maghrib, tmrw.Sunrise))
     }
   ];
 
