@@ -189,6 +189,130 @@ body{
   color:var(--red-text);
 }
 
+/* ---------- Timeline theme (long-press Sunset to switch) ---------- */
+
+body:not(.tl) .tlwrap{display:none}
+body.tl .main{display:none}
+
+body.tl{
+  --accent:#0f766e;
+  --accent-ring:#ccfbf1;
+  --text:#1c1917;
+  --muted:#78716c;
+  background:#fbfaf7;
+  animation:none;
+}
+
+.tlwrap{
+  flex:1;
+  min-height:0;
+  display:flex;
+  flex-direction:column;
+  padding-top:var(--gap);
+}
+
+.tlist{
+  position:relative;
+  flex:1;
+  display:flex;
+  flex-direction:column;
+}
+
+#tl{
+  flex:1;
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+}
+
+.tline,.tfill{
+  position:absolute;
+  left:73px;
+  width:2px;
+  top:10px;
+}
+.tline{bottom:10px;background:#e7e5e4}
+.tfill{background:var(--accent);height:0}
+
+.tr{
+  display:flex;
+  gap:16px;
+  align-items:flex-start;
+  position:relative;
+}
+
+.tt{
+  width:52px;
+  flex:none;
+  text-align:right;
+  font-size:.85rem;
+  padding-top:2px;
+  font-variant-numeric:tabular-nums;
+}
+
+.td{
+  width:12px;
+  height:12px;
+  flex:none;
+  border-radius:50%;
+  margin-top:4px;
+  box-sizing:border-box;
+  border:2px solid var(--accent);
+  background:#fff;
+}
+.tr.past .td{background:var(--accent)}
+.tr.past{color:#a8a29e}
+.tr.past .ts{color:#a8a29e}
+
+.tn{font-weight:600}
+.ts{font-size:.85rem;color:var(--muted)}
+
+/* restricted rows */
+.tr.rs{align-items:center}
+.tr.rs .tt{font-size:.75rem;color:var(--red-text);padding:0}
+.tr.rs .td{border:none;background:none;display:flex;justify-content:center;margin:0}
+.tr.rs .td::after{content:"";width:6px;height:12px;border-radius:3px;background:#fca5a5}
+.tr.rs .ts{font-size:.75rem;color:var(--red-text)}
+.tr.rs.past{opacity:.55}
+.tr.rs.on .ts{
+  background:var(--red-bg);
+  border:2px solid var(--red);
+  border-radius:12px;
+  padding:6px 10px;
+  font-weight:600;
+  font-size:.85rem;
+}
+.tr.rs.on .td::after{background:var(--red)}
+
+/* running / next waqt */
+.tr.cur .tt{font-weight:600;padding-top:16px}
+.tr.cur .td{
+  width:16px;height:16px;margin:16px -2px 0;
+  background:var(--accent);border:none;
+  box-shadow:0 0 0 5px var(--accent-ring);
+}
+.tr.cur.nx .td{background:#fff;border:2px solid var(--accent)}
+.tcard{
+  flex:1;
+  background:#fff;
+  border-radius:18px;
+  padding:var(--pad) 16px;
+  box-shadow:0 6px 24px rgba(28,25,23,.07);
+}
+.tcard .tn{font-size:1.25rem;font-weight:700}
+.tcard .hd{display:flex;justify-content:space-between;align-items:baseline}
+.tcard .big{font-size:1.6rem;font-weight:700;color:var(--accent);margin-top:2px}
+.tcard .bar{margin-top:calc(var(--gap) * 1.1)}
+.tcard .lbl{
+  display:flex;justify-content:space-between;
+  font-size:.75rem;color:var(--muted);
+}
+.tcard .lbl .r{color:var(--red-text)}
+.redzone{
+  position:absolute;top:0;height:100%;
+  background:#fca5a5;border-radius:0 99px 99px 0;
+}
+
 /* ---------- Location sheet ---------- */
 
 .overlay{
@@ -317,6 +441,14 @@ body{
   <div>
     <div class="section">Restricted Times</div>
     <div id="restricted" class="restricted"></div>
+  </div>
+</div>
+
+<div class="tlwrap" id="tlwrap">
+  <div class="tlist" id="tlist">
+    <div class="tline"></div>
+    <div class="tfill" id="tfill"></div>
+    <div id="tl"></div>
   </div>
 </div>
 
@@ -516,7 +648,11 @@ function render(){
   let next = null;
 
   if(!active){
-    next = windows.find(w => now < w.start) || windows[0];
+    if(!windows.some(w => now < w.start)){
+      // after Isha ended (Islamic midnight) but before the calendar day rolls over
+      windows[0] = {name:'Fajr', start:up(tmrw.Fajr), end:down(tmrw.Sunrise)};
+    }
+    next = windows.find(w => now < w.start);
   }
 
   let html = '';
@@ -559,7 +695,7 @@ function render(){
     </div>`;
   });
 
-  document.getElementById('prayers').innerHTML = html;
+  setHTML('prayers', html);
 
   const restricted = [
     {name:'Sunrise', start:down(today.Sunrise),           end:up(addMin(today.Sunrise,15))},
@@ -567,17 +703,130 @@ function render(){
     {name:'Sunset',  start:down(addMin(today.Maghrib,-15)), end:up(today.Maghrib)}
   ];
 
-  document.getElementById('restricted').innerHTML = restricted.map(r => {
+  setHTML('restricted', restricted.map(r => {
     const on = now >= r.start && now < r.end;
     return `
-    <div class="card ${on ? 'forbidden' : ''}">
+    <div class="card ${on ? 'forbidden' : ''}" data-name="${r.name}">
       <div class="name">${r.name}</div>
       <div class="range">${tShort(r.start)} → ${tShort(r.end)}</div>
     </div>`;
-  }).join('');
+  }).join(''));
 
   document.getElementById('loc').textContent = LOC.name;
+
+  if(THEME === 'tl') renderTimeline(now, windows, restricted, active, next);
 }
+
+function setHTML(id, html){
+  const el = document.getElementById(id);
+  if(el._h !== html){ el.innerHTML = html; el._h = html; }
+}
+
+/* ---------- Timeline theme ---------- */
+
+let THEME = 'cards';
+try{ if(localStorage.getItem('salahTheme') === 'tl') THEME = 'tl'; }catch(e){}
+
+function applyTheme(){
+  document.body.classList.toggle('tl', THEME === 'tl');
+}
+
+function renderTimeline(now, windows, restricted, active, next){
+  const W = n => windows.find(w => w.name === n);
+  const R = n => restricted.find(r => r.name === n);
+
+  // Day order: Fajr, Sunrise, Zenith, Dhuhr, Asr, Sunset, Maghrib, Isha
+  const items = [
+    {k:'w', ...W('Fajr')}, {k:'r', ...R('Sunrise')}, {k:'r', ...R('Zenith')},
+    {k:'w', ...W('Dhuhr')}, {k:'w', ...W('Asr')}, {k:'r', ...R('Sunset')},
+    {k:'w', ...W('Maghrib')}, {k:'w', ...W('Isha')}
+  ];
+
+  const sunset = R('Sunset');
+
+  const html = items.map(it => {
+    const past = now >= it.end;
+
+    if(it.k === 'r'){
+      const on = now >= it.start && now < it.end;
+      return `
+      <div class="tr rs ${on ? 'on' : ''} ${past ? 'past' : ''}" data-name="${it.name}">
+        <div class="tt">${tShort(it.start)}</div>
+        <div class="td"></div>
+        <div class="ts">${it.name} · restricted to ${tShort(it.end)}</div>
+      </div>`;
+    }
+
+    const isActive = active && active.name === it.name;
+    const isNext = !active && next && next.name === it.name;
+    const until = it.name === 'Isha' ? `${tShort(it.end)} (midnight)` : tShort(it.end);
+
+    if(isActive){
+      const span = it.end - it.start;
+      const p = (now - it.start) / span * 100;
+      let zone = '', mid = '';
+      if(it.name === 'Asr'){
+        const z = (sunset.start - it.start) / span * 100;
+        zone = `<div class="redzone" style="left:${z}%;right:0"></div>`;
+        mid = `<span class="r">restricted ${tShort(sunset.start)}</span>`;
+      }
+      return `
+      <div class="tr cur">
+        <div class="tt">${tShort(it.start)}</div>
+        <div class="td"></div>
+        <div class="tcard">
+          <div class="hd"><span class="tn">${it.name}</span><span class="ts">until ${until}</span></div>
+          <div class="big">${dur(it.end - now)} left</div>
+          <div class="bar">
+            <div class="fill" style="width:${p}%"></div>
+            ${zone}
+            <div class="dot" style="left:${p}%"></div>
+          </div>
+          <div class="lbl"><span>${tShort(it.start)}</span>${mid}<span>${tShort(it.end)}</span></div>
+        </div>
+      </div>`;
+    }
+
+    if(isNext){
+      return `
+      <div class="tr cur nx">
+        <div class="tt">${tShort(it.start)}</div>
+        <div class="td"></div>
+        <div class="tcard">
+          <div class="hd"><span class="tn">${it.name}</span><span class="ts">until ${until}</span></div>
+          <div class="big">${dur(it.start - now)} to start</div>
+        </div>
+      </div>`;
+    }
+
+    return `
+    <div class="tr ${past ? 'past' : ''}">
+      <div class="tt">${tShort(it.start)}</div>
+      <div class="td"></div>
+      <div><div class="tn">${it.name}</div><div class="ts">until ${until}</div></div>
+    </div>`;
+  }).join('');
+
+  setHTML('tl', html);
+
+  // Fill the line down to the running / next waqt (or to the last finished item)
+  const list = document.getElementById('tlist');
+  // stop at "now": running waqt, else an active restricted time, else the last finished item
+  const target = list.querySelector('.tr.cur:not(.nx) .td')
+              || list.querySelector('.tr.rs.on .td')
+              || [...list.querySelectorAll('.tr.past .td')].pop();
+  let h = 0;
+  if(target){
+    const a = list.getBoundingClientRect(), b = target.getBoundingClientRect();
+    h = Math.max(0, b.top + b.height/2 - a.top - 10);
+  }
+  document.getElementById('tfill').style.height = h + 'px';
+}
+
+const dur = ms => {
+  const m = Math.max(0, Math.floor(ms / 60000));
+  return `${Math.floor(m/60)}h ${String(m%60).padStart(2,'0')}m`;
+};
 
 // Re-render exactly on each minute boundary so red/blue states switch on time
 function tick(){
@@ -699,15 +948,16 @@ document.getElementById('gps').onclick = () => {
   );
 };
 
-(function longPress(el, ms){
+function longPress(el, ms, action, accept){
   let timer = null, sx = 0, sy = 0;
 
   el.addEventListener('pointerdown', e => {
+    if(accept && !accept(e)) return;
     sx = e.clientX; sy = e.clientY;
     timer = setTimeout(() => {
       timer = null;
       if(navigator.vibrate) navigator.vibrate(20);
-      openSheet();
+      action();
     }, ms);
   });
 
@@ -720,10 +970,25 @@ document.getElementById('gps').onclick = () => {
     if(Math.hypot(e.clientX - sx, e.clientY - sy) > 10) cancel();
   });
   el.addEventListener('contextmenu', e => e.preventDefault());
-})(document.getElementById('header'), 600);
+}
+
+longPress(document.getElementById('header'), 600, openSheet);
+
+// Hidden theme switch: long-press the Sunset restricted card / row
+const onSunset = e => !!e.target.closest('[data-name="Sunset"]');
+const switchTheme = () => {
+  THEME = THEME === 'tl' ? 'cards' : 'tl';
+  try{ localStorage.setItem('salahTheme', THEME); }catch(e){}
+  applyTheme();
+  render();
+};
+longPress(document.getElementById('restricted'), 800, switchTheme, onSunset);
+longPress(document.getElementById('tl'), 800, switchTheme, onSunset);
+window.addEventListener('resize', () => render());
 
 /* ---------- Start ---------- */
 
+applyTheme();
 tick();
 
 if('serviceWorker' in navigator){

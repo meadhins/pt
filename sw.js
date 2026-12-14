@@ -1,6 +1,6 @@
 // Offline support: network first (so updates show on the next load when online),
 // cached copy when offline.
-const CACHE = 'salah-v3c';
+const CACHE = 'salah-v3d';
 const FILES = ['./', 'index.html', 'praytimes.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
