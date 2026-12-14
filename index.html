@@ -227,7 +227,7 @@ body.tl{
 
 .tline,.tfill{
   position:absolute;
-  left:73px;
+  left:89px;
   width:2px;
   top:10px;
 }
@@ -242,7 +242,7 @@ body.tl{
 }
 
 .tt{
-  width:52px;
+  width:68px;
   flex:none;
   text-align:right;
   font-size:.85rem;
@@ -301,7 +301,7 @@ body.tl{
 }
 .tcard .tn{font-size:1.25rem;font-weight:700}
 .tcard .hd{display:flex;justify-content:space-between;align-items:baseline}
-.tcard .big{font-size:1.6rem;font-weight:700;color:var(--accent);margin-top:2px}
+.tcard .big{font-size:1.3rem;font-weight:300;color:var(--accent);margin-top:2px}
 .tcard .bar{margin-top:calc(var(--gap) * 1.2);height:2px;border-radius:0;background:#e7e5e4}
 .tcard .fill{border-radius:0}
 .tcard .redzone{border-radius:0}
@@ -577,7 +577,8 @@ function tShort(d){
 function clock(){
   const n = new Date();
 
-  document.getElementById('clock').textContent = t12(n);
+  document.getElementById('clock').textContent =
+    (typeof THEME !== 'undefined' && THEME === 'tl') ? tAP(n) : t12(n);
 
   document.getElementById('day').textContent =
     new Intl.DateTimeFormat('en-US',{
@@ -734,6 +735,10 @@ function applyTheme(){
   document.body.classList.toggle('tl', THEME === 'tl');
 }
 
+// Timeline-only formats: "5:12 Am", waqt initials
+const tAP = d => t12(d).replace(/\s?([AP])M$/, ' $1m');
+const INIT = {Fajr:'F', Dhuhr:'D', Asr:'A', Maghrib:'M', Isha:'I'};
+
 function renderTimeline(now, windows, restricted, active, next){
   const W = n => windows.find(w => w.name === n);
   const R = n => restricted.find(r => r.name === n);
@@ -754,15 +759,15 @@ function renderTimeline(now, windows, restricted, active, next){
       const on = now >= it.start && now < it.end;
       return `
       <div class="tr rs ${on ? 'on' : ''} ${past ? 'past' : ''}" data-name="${it.name}">
-        <div class="tt">${tShort(it.start)}</div>
+        <div class="tt">${tAP(it.start)}</div>
         <div class="td"></div>
-        <div class="ts">${it.name} · restricted to ${tShort(it.end)}</div>
+        <div class="ts">${it.name} · restricted to ${tAP(it.end)}</div>
       </div>`;
     }
 
     const isActive = active && active.name === it.name;
     const isNext = !active && next && next.name === it.name;
-    const until = it.name === 'Isha' ? `${tShort(it.end)} (midnight)` : tShort(it.end);
+    const until = it.name === 'Isha' ? `${tAP(it.end)} (midnight)` : tAP(it.end);
 
     if(isActive){
       const span = it.end - it.start;
@@ -771,21 +776,21 @@ function renderTimeline(now, windows, restricted, active, next){
       if(it.name === 'Asr'){
         const z = (sunset.start - it.start) / span * 100;
         zone = `<div class="redzone" style="left:${z}%;right:0"></div>`;
-        mid = `<span class="r">restricted ${tShort(sunset.start)}</span>`;
+        mid = `<span class="r">${tAP(sunset.start)}</span>`;
       }
       return `
       <div class="tr cur">
-        <div class="tt">${tShort(it.start)}</div>
+        <div class="tt">${tAP(it.start)}</div>
         <div class="td"></div>
         <div class="tcard">
-          <div class="hd"><span class="tn">${it.name}</span><span class="ts">until ${until}</span></div>
+          <div class="hd"><span class="tn">${INIT[it.name]}</span><span class="ts">until ${until}</span></div>
           <div class="big">${dur(it.end - now)} left</div>
           <div class="bar">
             <div class="fill" style="width:${p}%"></div>
             ${zone}
             <div class="dot" style="left:${p}%"></div>
           </div>
-          <div class="lbl"><span>${tShort(it.start)}</span>${mid}<span>${tShort(it.end)}</span></div>
+          <div class="lbl"><span>${tAP(it.start)}</span>${mid}<span>${tAP(it.end)}</span></div>
         </div>
       </div>`;
     }
@@ -793,10 +798,10 @@ function renderTimeline(now, windows, restricted, active, next){
     if(isNext){
       return `
       <div class="tr cur nx">
-        <div class="tt">${tShort(it.start)}</div>
+        <div class="tt">${tAP(it.start)}</div>
         <div class="td"></div>
         <div class="tcard">
-          <div class="hd"><span class="tn">${it.name}</span><span class="ts">until ${until}</span></div>
+          <div class="hd"><span class="tn">${INIT[it.name]}</span><span class="ts">until ${until}</span></div>
           <div class="big">${dur(it.start - now)} to start</div>
         </div>
       </div>`;
@@ -804,9 +809,9 @@ function renderTimeline(now, windows, restricted, active, next){
 
     return `
     <div class="tr ${past ? 'past' : ''}">
-      <div class="tt">${tShort(it.start)}</div>
+      <div class="tt">${tAP(it.start)}</div>
       <div class="td"></div>
-      <div><div class="tn">${it.name}</div><div class="ts">until ${until}</div></div>
+      <div><div class="tn">${INIT[it.name]}</div><div class="ts">until ${until}</div></div>
     </div>`;
   }).join('');
 
@@ -983,6 +988,7 @@ const switchTheme = () => {
   THEME = THEME === 'tl' ? 'cards' : 'tl';
   try{ localStorage.setItem('salahTheme', THEME); }catch(e){}
   applyTheme();
+  clock();
   render();
 };
 longPress(document.getElementById('restricted'), 800, switchTheme, onSunset);
