@@ -1,5 +1,6 @@
-// Offline support: serve the app from cache, refresh the cache in the background.
-const CACHE = 'salah-v3b';
+// Offline support: network first (so updates show on the next load when online),
+// cached copy when offline.
+const CACHE = 'salah-v3c';
 const FILES = ['./', 'index.html', 'praytimes.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -17,12 +18,11 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   e.respondWith(
-    caches.open(CACHE).then(async cache => {
-      const cached = await cache.match(e.request, { ignoreSearch: true });
-      const network = fetch(e.request)
-        .then(res => { if (res.ok) cache.put(e.request, res.clone()); return res; })
-        .catch(() => cached);
-      return cached || network;
-    })
+    fetch(e.request, { cache: 'no-store' })
+      .then(res => {
+        if (res.ok) caches.open(CACHE).then(c => c.put(e.request, res.clone()));
+        return res;
+      })
+      .catch(() => caches.match(e.request, { ignoreSearch: true }))
   );
 });
